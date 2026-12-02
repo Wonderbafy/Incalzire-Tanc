@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator Încălzire Tanc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering calculator used at sea and in the office
+   IDEA the ship's tank-heating plate: deep-sea chart with a single heating curve as the lead line
+   PICTURE live heating curve (product °C over hours) with target and time limit, plus power-balance crossing chart
+   COLOUR deep sea #0a2540 ground, sky #8fd3ff for the coil, white ink, signal pink #ff5c8a for limits and alerts
+   TYPE Hanken Grotesk 300 very large for results + Hanken Grotesk for everything else
+   LAYOUT laptop: result band (figures left, curve right) then inputs grid; phone: title, result, curve, sticky bar, inputs */
+:root{color-scheme:dark;--bg:#0a2540;--p1:#0f2f51;--p2:#143a62;--line:#2a5480;--ink:#ffffff;--mut:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#5fe0a6;--warn:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;max-width:70ch}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,40px);margin-top:22px;align-items:stretch}
+.big{font-weight:300;font-size:clamp(52px,8vw,92px);line-height:1;letter-spacing:-.03em;white-space:nowrap}
+.big small{font-size:.38em;font-weight:400;margin-left:6px;color:var(--mut)}
+.lead{color:var(--sky);font-weight:600;margin:0 0 6px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:18px}
+.fg{background:var(--p1);padding:10px 12px}
+.fg b{display:block;font-size:22px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fg span{font-size:13px;color:var(--mut)}
+.fg.alert b{color:var(--pink)}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--sky);background:var(--sky);color:#06223c;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--sky)}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.chart{background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px;display:flex;flex-direction:column}
+.chart h2{font-size:17px;font-weight:600;margin:0 0 2px}
+.chart p{margin:0;color:var(--mut);font-size:14px}
+.fig{position:relative;flex:1;min-height:300px}
+.fig.sm{min-height:220px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Hanken Grotesk",sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--p1);stroke-width:4px}
+.checks{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px}
+.checks li{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.chip{flex:none;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ok);color:#05301e}
+.chip.warn{background:var(--warn);color:#3b2a00}.chip.alert{background:var(--pink);color:#3a0014}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+fieldset{border:1px solid var(--line);border-radius:12px;background:var(--p1);padding:14px 16px 16px;margin:0}
+legend{font-weight:600;font-size:17px;padding:0 6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,230px);gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #1c4570}
+.row:last-child{border-bottom:0}
+.row label{font-size:15px}
+.row .u{color:var(--mut);font-size:13px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:40px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.inu{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.der{font-size:14px;color:var(--mut);margin:8px 0 0}
+.der b{color:var(--ink);font-weight:500}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid #1c4570;text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:13px}
+th:first-child,td:first-child{text-align:left}
+td input,td select{min-height:36px;font-size:15px}
+td.nm{min-width:170px}
+details{border:1px solid var(--line);border-radius:12px;background:var(--p1);margin-top:16px}
+details>summary{cursor:pointer;padding:14px 16px;font-weight:600;font-size:17px;min-height:44px}
+details>div{padding:0 16px 16px}
+.radios{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.radios label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px;cursor:pointer}
+.radios input{width:auto;min-height:0}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.bar{display:none}
+.foot{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr) 128px}
+.bar{display:flex;position:sticky;top:0;z-index:5;gap:14px;justify-content:space-between;background:#071b30;border-bottom:1px solid var(--line);padding:8px 16px;font-size:14px}
+.bar b{font-size:17px;white-space:nowrap}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.curve{transition:opacity .3s}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"><span>Lungime pt. Δt <b id="bL">–</b></span><span>Timp real <b id="bT">–</b></span><span>Rezervă <b id="bR">–</b></span></div>
+<section class="band"><div class="wrap">
+<h1>Încălzire tanc: serpentină și timp real</h1>
+<p class="sub">Același calcul ca în Calculator_Incalzire_Tanc_v11: bilanț la T_med, h_int prin convecție naturală, integrare tranzitorie pe 20 de pași.</p>
+<div class="top">
+ <div>
+  <p class="lead" id="leadTxt">Lungime necesară pentru încălzirea în 24 h</p>
+  <div class="big" id="bigL">–</div>
+  <div class="figs" id="figs"></div>
+  <div class="acts"><button class="btn" id="useL" type="button">Folosește lungimea necesară</button><button class="btn ghost" id="copy" type="button">Copiază rezultatele</button><button class="btn ghost" id="reset" type="button">Valori inițiale</button></div>
+  <ul class="checks" id="checks"></ul>
+ </div>
+ <div class="chart">
+  <h2 id="cTitle">Curba de încălzire</h2><p id="cSub"></p>
+  <div class="fig" id="fig1"><svg id="s1" role="img" aria-label="Temperatura produsului în timp"></svg></div>
+ </div>
+</div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="grid">
+ <fieldset><legend>Tanc și produs</legend>
+  <div class="row"><label for="prod">Produs</label><select id="prod" data-k="prod"></select></div>
+  <div class="row"><label for="V">Volum total tanc</label><div class="inu"><input id="V" type="number" step="0.1" data-k="V"><span class="u">m³</span></div></div>
+  <div class="row"><label for="fill">Grad de umplere</label><div class="inu"><input id="fill" type="number" step="1" data-k="fill" data-s="100"><span class="u">%</span></div></div>
+  <p class="der" id="dProd"></p>
+ </fieldset>
+ <fieldset><legend>Regim termic</legend>
+  <div class="row"><label for="Ti">Temperatură inițială produs</label><div class="inu"><input id="Ti" type="number" step="0.5" data-k="Ti"><span class="u">°C</span></div></div>
+  <div class="row"><label for="Tt">Temperatură țintă</label><div class="inu"><input id="Tt" type="number" step="0.5" data-k="Tt"><span class="u">°C</span></div></div>
+  <div class="row"><label for="dt">Timp de încălzire impus</label><div class="inu"><input id="dt" type="number" step="1" data-k="dt"><span class="u">h</span></div></div>
+  <div class="row"><label for="marg">Marjă de siguranță</label><div class="inu"><input id="marg" type="number" step="1" data-k="marg" data-s="100"><span class="u">%</span></div></div>
+  <p class="der" id="dTerm"></p>
+ </fieldset>
+ <fieldset><legend>Serpentină și agent termic</legend>
+  <div class="row"><label for="ag">Agent termic</label><select id="ag" data-k="ag"></select></div>
+  <div class="row"><label for="Tin">Temperatură tur</label><div class="inu"><input id="Tin" type="number" step="1" data-k="Tin"><span class="u">°C</span></div></div>
+  <div class="row"><label for="Tout">Temperatură retur</label><div class="inu"><input id="Tout" type="number" step="1" data-k="Tout"><span class="u">°C</span></div></div>
+  <div class="row"><label for="pipe">Diametru țeavă</label><select id="pipe" data-k="pipe"></select></div>
+  <div class="row"><label for="mat">Material țeavă</label><select id="mat" data-k="mat"></select></div>
+  <div class="row"><label for="n">Circuite în paralel</label><input id="n" type="number" step="1" min="1" data-k="n"></div>
+  <div class="row"><label for="reg">Regim tanc</label><select id="reg" data-k="reg"></select></div>
+  <div class="row"><label for="Limp">Lungime impusă (0 = calculată)</label><div class="inu"><input id="Limp" type="number" step="0.5" data-k="Limp"><span class="u">m</span></div></div>
+  <div class="row"><label for="Uover">U serpentină impus (0 = calculat)</label><div class="inu"><input id="Uover" type="number" step="1" data-k="Uover"><span class="u">W/m²K</span></div></div>
+  <p class="der" id="dCoil"></p>
+ </fieldset>
+ <div class="chart"><h2>Puterea serpentinei față de pierderi</h2><p>Puterea netă care încălzește este distanța dintre linii; spre final se micșorează.</p>
+  <div class="fig sm" id="fig2"><svg id="s2" role="img" aria-label="Putere serpentină și pierderi în funcție de temperatură"></svg></div></div>
+</div>
+<details open><summary>Pereți și pierderi de căldură</summary><div>
+ <div class="scroll"><table id="tEl"><thead><tr><th>Element</th><th>Mediu adiacent</th><th>Arie m²</th><th>T ext °C</th><th>U W/m²K</th><th>Q la T_med kW</th></tr></thead><tbody></tbody></table></div>
+</div></details>
+<details><summary>Parametri avansați: h_int, coeficienți U, hidraulic</summary><div>
+ <p style="margin:6px 0 2px;font-weight:600">Convecția produsului pe perete (h_int)</p>
+ <div class="radios" id="hModes"><label><input type="radio" name="hm" value="auto"> Calculat (convecție naturală)</label><label><input type="radio" name="hm" value="table"> Valoare din tabel</label></div>
+ <div class="grid" style="gap:0 16px">
+  <div>
+   <div class="row"><label for="hMan">h_int impus manual (0 = mod ales)</label><div class="inu"><input id="hMan" type="number" step="0.5" data-k="hMan"><span class="u">W/m²K</span></div></div>
+   <div class="row"><label for="dTw">ΔT produs – perete</label><div class="inu"><input id="dTw" type="number" step="0.5" data-k="dTw"><span class="u">K</span></div></div>
+   <div class="row"><label for="Hw">Înălțime perete</label><div class="inu"><input id="Hw" type="number" step="0.1" data-k="Hw"><span class="u">m</span></div></div>
+   <div class="row"><label for="beta">β produs (gol = tipic)</label><div class="inu"><input id="beta" type="number" step="0.00005" data-k="beta"><span class="u">1/K</span></div></div>
+  </div>
+  <div>
+   <div class="row"><label for="delta">Grosime tablă oțel</label><div class="inu"><input id="delta" type="number" step="0.5" data-k="delta"><span class="u">mm</span></div></div>
+   <div class="row"><label for="lamS">λ oțel</label><div class="inu"><input id="lamS" type="number" step="1" data-k="lamS"><span class="u">W/mK</span></div></div>
+   <div class="row"><label for="lamIz">λ izolație</label><div class="inu"><input id="lamIz" type="number" step="0.005" data-k="lamIz"><span class="u">W/mK</span></div></div>
+   <div class="row"><label for="rough">Rugozitate țeavă</label><div class="inu"><input id="rough" type="number" step="0.005" data-k="rough"><span class="u">mm</span></div></div>
+   <div class="row"><label for="kloc">Pierderi locale (coturi)</label><div class="inu"><input id="kloc" type="number" step="5" data-k="kloc" data-s="100"><span class="u">%</span></div></div>
+  </div>
+ </div>
+ <p class="der" id="dH"></p>
+ <p style="margin:16px 0 4px;font-weight:600">Coeficienți U pentru medii adiacente</p>
+ <div class="scroll"><table id="tMed"><thead><tr><th>Mediu</th><th>h_ext W/m²K</th><th>U calculat</th><th>U impus (gol = calcul)</th></tr></thead><tbody></tbody></table></div>
+</div></details>
+<details><summary>Integrare tranzitorie pe 20 de pași</summary><div>
+ <div class="scroll"><table id="tSt"><thead><tr><th>Pas</th><th>T_pas °C</th><th>U_pas W/m²K</th><th>Q serp kW</th><th>Q pierd kW</th><th>Δt h</th><th>Cumulat h</th></tr></thead><tbody></tbody></table></div>
+ <p class="note">T_pas este mijlocul fiecărui interval de temperatură; Δt = m·cp·ΔT / (Q_serp − Q_pierd).</p>
+</div></details>
+</div></section>
+<section class="band foot"><div class="wrap">Valorile se recalculează la fiecare modificare și rămân salvate în acest browser. Rezultatele de mai sus pornesc de la exemplul din fișierul Excel (tanc HFO 380, 20,5 m³).</div></section>
+<script>
+// Motor de calcul — replică fidelă a Calculator_Incalzire_Tanc_v11.xlsx
+const DB = {
+  prod: [
+    // nume, rho, cp, nu40, nu100, lambda, flash, Tmax perete, h_int tabel, beta, apa?
+    ["HFO 380 (Păcură Grea)", 985, 1.85, 764.1, 35, 0.125, 65, 160, 80, 7.0e-4, 0],
+    ["Păcură Ușoară / IFO 180", 960, 1.9, 340, 25, 0.13, 65, 150, 95, 7.0e-4, 0],
+    ["Slop Oil Emulsion (Oil Recovery)", 950, 2.4, 250, 28, 0.18, 62, 95, 85, 7.0e-4, 0],
+    ["Țiței Brut (Crude Oil)", 880, 2.05, 45, 8.5, 0.135, 35, 85, 140, 8.0e-4, 0],
+    ["Bitum / Reziduu Greu", 1020, 1.75, 2200, 95, 0.145, 220, 200, 65, 6.0e-4, 0],
+    ["MGO / MDO (Motorină Navală)", 845, 2, 4.5, 1.6, 0.14, 60, 110, 220, 8.5e-4, 0],
+    ["Combustibil Ușor Inflamabil (Naftă)", 740, 2.15, 0.8, 0.4, 0.13, 15, 45, 280, 1.1e-3, 0],
+    ["Apă de Mare / Balast", 1025, 3.99, 0.72, 0.31, 0.6, 999, 100, 500, 2.0e-4, 1.06],
+    ["Apă Proaspătă (Fresh Water)", 998, 4.18, 0.66, 0.31, 0.63, 999, 100, 520, 1.5e-4, 1]
+  ],
+  pipe: [["DN25", 33.7, 3.38], ["DN32", 42.4, 3.56], ["DN40", 48.3, 3.68], ["DN50", 60.3, 3.91], ["DN65", 76.1, 5.16], ["DN80", 88.9, 5.49]],
+  mat: [["Oțel carbon (St35.8 / P235GH)", 48, 0.0005], ["Oțel inoxidabil AISI 316L", 16, 0.0003], ["CuNi 90/10 (Cunifer)", 50, 0.0002]],
+  // nume, rho, cp, r latent, alfa_i, R_dep_i, latent?, nu [cSt]
+  agent: [["Apă caldă", 975, 4.19, 0, 2800, 0.0001, 0, 0.38], ["Ulei termic", 820, 2.15, 0, 750, 0.0002, 0, 5], ["Abur saturat (condensare)", 3.2, 2.1, 2100, 8500, 0.0001, 1, 0]],
+  // mediu adiacent: nume, h_ext, izolatie mm
+  med: [["Apă balast statică (neizolat)", 500, 0], ["Aer / cofferdam / sala mașini", 8, 0], ["Produs vâscos adiacent (slop/HFO)", 40, 0], ["Perete / punte izolată (vată 50 mm)", 15, 50], ["Punte expusă vânt (15 m/s)", 35, 0], ["Dublu fund – apă de mare exterior", 600, 0], ["Dublu fund – tanc balast gol (cofferdam)", 8, 0]],
+  regime: [["Tanc static (convecție liberă)", 0], ["Recirculare lentă", 0.05], ["Recirculare medie", 0.15], ["Agitare intensă", 0.3]]
+};
+const DEF = {
+  prod: 0, V: 20.5, fill: 0.95, Ti: -1, Tt: 30, dt: 24, marg: 0,
+  ag: 0, Tin: 80, Tout: 70, pipe: 2, mat: 0, n: 1, Uover: 0, reg: 0, Limp: 0,
+  hMode: "auto", hMan: 0, dTw: 5, Hw: 3, beta: null,
+  delta: 8, lamS: 45, lamIz: 0.04, rough: 0.045, kloc: 0.3,
+  hext: DB.med.map(m => m[1]), Umed: DB.med.map(() => 0),
+  el: [["Punte principală (sus)", 1, 9.6, -5], ["Dublu fund (jos)", 0, 9.6, -1], ["Perete lateral 1 (tribord)", 1, 31.2, -5], ["Perete lateral 2 (babord)", 2, 7.2, -1], ["Perete transversal prova", 1, 0, 15], ["Perete transversal pupa", 3, 0, 22], ["Perete suplimentar / puț", 1, 0, 15]]
+};
+const N = 20;
+function walther(n40, n100, T) {
+  const z1 = Math.log10(Math.log10(n40 + 0.7)), z2 = Math.log10(Math.log10(n100 + 0.7));
+  const B = (z1 - z2) / (Math.log10(373.15) - Math.log10(313.15)), A = z1 + B * Math.log10(313.15);
+  return Math.max(0.1, 10 ** (10 ** (A - B * Math.log10(T + 273.15))) - 0.7);
+}
+const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
+function lmtd(Tin, Tout, T, guard) {
+  if (guard) {
+    const a = Math.max(0.1, Tin - T), b = Math.max(0.1, Tout - T);
+    if (Math.abs(Tin - Tout) < 0.5) return a;
+    if (Math.abs(a - b) < 0.01) return a;
+    return (a - b) / Math.log(a / b);
+  }
+  if (Math.abs(Tin - Tout) < 0.5) return Tin - T;
+  return ((Tin - T) - (Tout - T)) / Math.log((Tin - T) / (Tout - T));
+}
+function calc(I, Lforce) {
+  const P = DB.prod[I.prod], pp = DB.pipe[I.pipe], mt = DB.mat[I.mat], ag = DB.agent[I.ag];
+  const rho = P[1], cp = P[2], lam = P[5], beta = I.beta > 0 ? I.beta : P[9];
+  const Vu = I.V * I.fill, m = Vu * rho, Tmed = (I.Ti + I.Tt) / 2;
+  const nu = T => walther(P[3], P[4], T);
+  // h_int — convecție naturală produs pe perete (Churchill-Chu)
+  const nuW = P[10] ? P[10] * 1.792 / (1 + 0.0337 * Tmed + 0.000221 * Tmed ** 2) : nu(Tmed);
+  const aW = lam / (rho * cp * 1000), PrW = nuW * 1e-6 / aW;
+  const Ra = 9.81 * beta * I.dTw * I.Hw ** 3 / (nuW * 1e-6 * aW);
+  const NuW = (0.825 + 0.387 * Ra ** (1 / 6) / (1 + (0.492 / PrW) ** (9 / 16)) ** (8 / 27)) ** 2;
+  const hCalc = NuW * lam / I.Hw;
+  const hint = I.hMan > 0 ? I.hMan : (I.hMode === "auto" ? hCalc : P[8]);
+  const Ucalc = DB.med.map((md, i) => r2(1 / (1 / hint + (I.delta / 1000) / I.lamS + (md[2] / 1000) / I.lamIz + 1 / I.hext[i])));
+  const Umed = Ucalc.map((u, i) => I.Umed[i] > 0 ? I.Umed[i] : u);
+  const els = I.el.map(e => { const U = Umed[e[1]]; return { name: e[0], U, A: e[2], Te: e[3], Q: Math.max(0, U * e[2] * (Tmed - e[3])) / 1000 }; });
+  const lossAt = T => els.reduce((s, e) => s + Math.max(0, T - e.Te) * e.U * e.A, 0) / 1000;
+  const Qcargo = m * cp * (I.Tt - I.Ti) / (3600 * I.dt), Qloss = els.reduce((s, e) => s + e.Q, 0);
+  const Qnet = Qcargo + Qloss, Qd = Qnet * (1 + I.marg);
+  // serpentina
+  const de = pp[1] / 1000, di_mm = pp[1] - 2 * pp[2], di = di_mm / 1000, am = Math.PI * de;
+  const Tag = (I.Tin + I.Tout) / 2, aP = lam / (rho * cp * 1000), v = DB.regime[I.reg][1];
+  const nuF = nu((Tag + Tmed) / 2) * 1e-6, PrF = nuF / aP;
+  const Gr = 9.81 * 0.00075 * Math.max(1, Tag - Tmed) * de ** 3 / nuF ** 2;
+  const nuForced = (Re, Pr) => Re <= 0 ? 0 : (Re < 40 ? 0.75 * Re ** 0.4 * Pr ** 0.37 : 0.51 * Re ** 0.5 * Pr ** 0.37);
+  const NuN = 0.48 * (Gr * PrF) ** 0.25, NuFo = nuForced(v * de / nuF, PrF);
+  const ae = ((NuN ** 3 + NuFo ** 3) ** (1 / 3)) * lam / de;
+  const Rfix = (1 / ag[4]) * (pp[1] / di_mm) + (pp[1] / 1000) / (2 * mt[1]) * Math.log(pp[1] / di_mm) + mt[2] + ag[5];
+  const UcoilCalc = r1(1 / (Rfix + 1 / ae));
+  const U = I.Uover > 0 ? I.Uover : UcoilCalc;
+  const LM = lmtd(I.Tin, I.Tout, Tmed, false);
+  const Areq = Qd * 1000 / (U * LM), Lcalc = Areq / am;
+  const Limp = Lforce != null ? Lforce : I.Limp;
+  const L = Limp > 0 ? Limp : Lcalc, Lc = L / I.n;
+  const Qtr = U * L * am * LM / 1000;
+  const flow = ag[6] ? Qtr / ag[3] : Qtr / (ag[2] * Math.max(1, Math.abs(I.Tin - I.Tout)));
+  const vol = flow / ag[1] * 3600, vel = (vol / 3600) / (I.n * Math.PI * di ** 2 / 4);
+  // integrare tranzitorie
+  const stepAt = T => {
+    const nf = nu((Tag + T) / 2) * 1e-6, Pr = nf / aP;
+    const M = (((0.48 * ((9.81 * 0.00075 * Math.max(0.5, Tag - T) * de ** 3 / nf ** 2) * Pr) ** 0.25) ** 3 + nuForced(v * de / nf, Pr) ** 3) ** (1 / 3)) * lam / de;
+    const Us = I.Uover > 0 ? I.Uover : 1 / (1 / UcoilCalc - 1 / ae + 1 / M);
+    const Qs = Us * L * am * lmtd(I.Tin, I.Tout, T, true) / 1000, Qp = lossAt(T);
+    return { T, Us, Qs, Qp };
+  };
+  const steps = [], dT = (I.Tt - I.Ti) / N;
+  let tot = 0;
+  for (let k = 1; k <= N; k++) {
+    const s = stepAt(I.Ti + (k - 0.5) * dT);
+    s.dt = I.Tt <= I.Ti ? 0 : (s.Qs <= s.Qp ? 999 : m * cp * dT / (3600 * (s.Qs - s.Qp)));
+    tot += s.dt; steps.push(s);
+  }
+  const fin = stepAt(I.Tt), treal = Math.min(999.9, tot), reserve = fin.Qs - fin.Qp;
+  // pierdere de presiune
+  let dp = null;
+  if (!ag[6]) {
+    const Re = vel * di / (ag[7] * 1e-6);
+    const f = Re < 2300 ? 64 / Re : 0.25 / Math.log10((I.rough / 1000) / (3.7 * di) + 5.74 / Re ** 0.9) ** 2;
+    dp = f * (Lc / di) * ag[1] * vel ** 2 / 2 * (1 + I.kloc) / 1e5;
+  }
+  return { P, Vu, m, Tmed, nuTi: nu(I.Ti), nuTm: nu(Tmed), nuTt: nu(I.Tt), hCalc, hint, Ra, Ucalc, Umed, els, Qcargo, Qloss, Qnet, Qd,
+    ae, UcoilCalc, U, LM, Areq, Lcalc, L, Lc, ratio: Areq / Vu, Qtr, flow, vol, vel, steps, fin, treal, reserve, dp, latent: !!ag[6], am, Limp };
+}
+// lungimea necesară pentru Δt impus (bisecție pe calculul tranzitoriu)
+function lengthFor(I) {
+  const t = L => calc(I, L).treal;
+  let lo = 0.5, hi = Math.max(5, calc(I).Lcalc);
+  let g = 0; while (t(hi) > I.dt && g++ < 12) hi *= 2;
+  if (t(hi) > I.dt) return null;
+  for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (t(mid) > I.dt) lo = mid; else hi = mid; }
+  return hi;
+}
+if (typeof module !== "undefined") module.exports = { DB, DEF, calc, lengthFor };
+
+{
+const $ = id => document.getElementById(id);
+const fmt = (x, d = 1) => (x == null || !isFinite(x)) ? "–" : x.toLocaleString("ro-RO", { minimumFractionDigits: d, maximumFractionDigits: d });
+const clone = o => JSON.parse(JSON.stringify(o));
+let S;
+try { S = Object.assign(clone(DEF), JSON.parse(localStorage.getItem("tancV11") || "{}")); } catch (e) { S = clone(DEF); }
+const save = () => { try { localStorage.setItem("tancV11", JSON.stringify(S)); } catch (e) {} };
+const opts = (id, arr) => { $(id).innerHTML = arr.map((a, i) => `<option value="${i}">${a[0]}</option>`).join(""); };
+opts("prod", DB.prod); opts("ag", DB.agent); opts("pipe", DB.pipe); opts("mat", DB.mat); opts("reg", DB.regime);
+const medOpts = DB.med.map((m, i) => `<option value="${i}">${m[0]}</option>`).join("");
+function fill() {
+  document.querySelectorAll("[data-k]").forEach(el => {
+    const v = S[el.dataset.k], s = +(el.dataset.s || 1);
+    el.value = v == null ? "" : (el.tagName === "SELECT" ? v : +(v * s).toFixed(6));
+  });
+  document.querySelectorAll("input[name=hm]").forEach(r => r.checked = r.value === S.hMode);
+  $("tEl").tBodies[0].innerHTML = S.el.map((e, i) => `<tr><td class="nm"><input id="eN${i}" data-e="${i}" data-c="0" value=""></td><td><select id="eM${i}" data-e="${i}" data-c="1">${medOpts}</select></td><td><input id="eA${i}" type="number" step="0.1" data-e="${i}" data-c="2"></td><td><input id="eT${i}" type="number" step="0.5" data-e="${i}" data-c="3"></td><td id="eU${i}"></td><td id="eQ${i}"></td></tr>`).join("");
+  S.el.forEach((e, i) => { $("eN" + i).value = e[0]; $("eM" + i).value = e[1]; $("eA" + i).value = e[2]; $("eT" + i).value = e[3]; });
+  $("tMed").tBodies[0].innerHTML = DB.med.map((m, i) => `<tr><td>${m[0]}</td><td><input id="mH${i}" type="number" step="1" data-m="${i}" data-c="h" value="${S.hext[i]}"></td><td id="mU${i}"></td><td><input id="mO${i}" type="number" step="0.1" data-m="${i}" data-c="o" value="${S.Umed[i] > 0 ? S.Umed[i] : ""}" placeholder="—"></td></tr>`).join("");
+}
+document.addEventListener("input", ev => {
+  const el = ev.target;
+  if (el.dataset.k) { const k = el.dataset.k; if (el.tagName === "SELECT") S[k] = +el.value; else { const v = parseFloat(el.value); S[k] = isNaN(v) ? (k === "beta" ? null : 0) : v / +(el.dataset.s || 1); } }
+  else if (el.dataset.e) { const i = +el.dataset.e, c = +el.dataset.c; S.el[i][c] = c === 0 ? el.value : (parseFloat(el.value) || 0); }
+  else if (el.dataset.m) { const i = +el.dataset.m; const v = parseFloat(el.value) || 0; if (el.dataset.c === "h") S.hext[i] = v; else S.Umed[i] = v; }
+  else if (el.name === "hm") S.hMode = el.value;
+  else return;
+  save(); run();
+});
+let R, L24;
+const status = (cls, txt) => `<li><span class="chip ${cls}">${cls === "alert" ? "ALERTĂ" : cls === "warn" ? "ATENȚIE" : "OK"}</span><span>${txt}</span></li>`;
+function run() {
+  if (S.n < 1) S.n = 1;
+  R = calc(S); L24 = lengthFor(S);
+  const P = R.P, latent = R.latent;
+  $("leadTxt").textContent = `Lungime necesară pentru încălzirea în ${fmt(S.dt, 0)} h`;
+  $("bigL").innerHTML = L24 ? `${fmt(L24, 1)}<small>m țeavă ${DB.pipe[S.pipe][0]}</small>` : `<span style="font-size:.5em">nu se poate atinge</span>`;
+  const teq = R.steps.find(s => s.dt >= 999);
+  const figs = [
+    [fmt(R.Lcalc, 1) + " m", "Lungime la T_med (metoda clasică)"],
+    [fmt(R.L, 1) + " m", S.Limp > 0 ? "Lungime impusă, folosită" : "Lungime folosită acum"],
+    [R.treal >= 999 ? "nu ajunge" : fmt(R.treal, 1) + " h", "Timp real cu lungimea folosită", R.treal > S.dt],
+    [fmt(R.reserve, 1) + " kW", "Rezervă de putere la T_target", R.reserve < 0.2 * R.fin.Qp],
+    [fmt(R.Qd, 1) + " kW", "Putere de proiectare"],
+    [fmt(R.Qloss, 1) + " kW", "Pierderi prin pereți la T_med"],
+    [fmt(R.hint, 1), "h_int folosit, W/m²K"],
+    [fmt(R.U, 1), "U serpentină, W/m²K"]
+  ];
+  $("figs").innerHTML = figs.map(f => `<div class="fg${f[2] ? " alert" : ""}"><b>${f[0]}</b><span>${f[1]}</span></div>`).join("");
+  $("bL").textContent = L24 ? fmt(L24, 1) + " m" : "–"; $("bT").textContent = R.treal >= 999 ? "nu ajunge" : fmt(R.treal, 1) + " h"; $("bR").textContent = fmt(R.reserve, 1) + " kW";
+  $("useL").disabled = !L24;
+  // verificări
+  const ck = [];
+  ck.push(S.Tt >= P[6] - 10 ? status("alert", `T_target este la mai puțin de 10 °C de flash point (${P[6]} °C) — SOLAS.`) : status("ok", `T_target sub flash point − 10 °C (${P[6]} °C).`));
+  ck.push(S.Tin > P[7] ? status("warn", `Tur ${S.Tin} °C peste temperatura maximă admisă a peretelui (${P[7]} °C).`) : status("ok", "Temperatura peretelui țevii este sigură."));
+  if (!latent && S.Tout <= S.Tt) ck.push(status("alert", "Returul agentului este sub T_target: serpentina nu poate încălzi până la final."));
+  ck.push(R.treal >= 999 ? status("alert", `Cu ${fmt(R.L, 1)} m produsul se oprește${teq ? " pe la " + fmt(teq.T, 0) + " °C" : ""}, sub T_target.`) : (R.treal <= S.dt * 1.02 ? status("ok", `Timp real ${fmt(R.treal, 1)} h ≤ ${fmt(S.dt, 0)} h impus.`) : status("warn", `Timp real ${fmt(R.treal, 1)} h, peste cele ${fmt(S.dt, 0)} h impuse.`)));
+  const rp = R.reserve / R.fin.Qp;
+  ck.push(R.reserve <= 0 ? status("alert", "Deficit de putere la T_target.") : (rp < 0.2 ? status("warn", `Rezervă la final ${fmt(rp * 100, 0)}% din pierderi (țintă ≥ 20%).`) : status("ok", `Rezervă la final ${fmt(rp * 100, 0)}% din pierderi.`)));
+  if (!latent) ck.push(R.vel > 2.5 ? status("warn", `Viteză agent ${fmt(R.vel, 2)} m/s, peste 2,5 m/s (eroziune).`) : (R.vel < 0.4 ? status("warn", `Viteză agent ${fmt(R.vel, 2)} m/s, sub 0,4 m/s.`) : status("ok", `Viteză agent ${fmt(R.vel, 2)} m/s.`)));
+  if (R.dp != null) ck.push(R.dp > 1.5 ? status("warn", `ΔP ${fmt(R.dp, 2)} bar pe circuit: împărțiți în mai multe circuite.`) : status("ok", `ΔP ${fmt(R.dp, 3)} bar pe circuit.`));
+  $("checks").innerHTML = ck.join("");
+  // texte derivate
+  $("dProd").innerHTML = `Volum util <b>${fmt(R.Vu, 2)} m³</b> · masă <b>${fmt(R.m / 1000, 2)} t</b> · ρ ${P[1]} kg/m³ · cp ${fmt(P[2], 2)} kJ/kgK · ν la T_init <b>${fmt(R.nuTi, 0)} cSt</b>, la T_med <b>${fmt(R.nuTm, 0)} cSt</b>, la T_target <b>${fmt(R.nuTt, 0)} cSt</b> · flash point ${P[6]} °C`;
+  $("dTerm").innerHTML = `T_med <b>${fmt(R.Tmed, 1)} °C</b> · putere încălzire masă <b>${fmt(R.Qcargo, 2)} kW</b> · pierderi la T_med <b>${fmt(R.Qloss, 2)} kW</b> · putere de proiectare <b>${fmt(R.Qd, 2)} kW</b>`;
+  $("dCoil").innerHTML = `α_e <b>${fmt(R.ae, 1)}</b> W/m²K · ΔT_LMTD <b>${fmt(R.LM, 1)} K</b> · suprafață necesară <b>${fmt(R.Areq, 2)} m²</b> (${fmt(R.ratio, 3)} m²/m³) · lungime pe circuit <b>${fmt(R.Lc, 1)} m</b> · ` +
+    (latent ? `debit abur <b>${fmt(R.flow * 3600, 1)} kg/h</b>` : `debit agent <b>${fmt(R.vol, 2)} m³/h</b> · viteză <b>${fmt(R.vel, 2)} m/s</b> · ΔP <b>${fmt(R.dp, 3)} bar</b>`);
+  $("dH").innerHTML = `h_int calculat pentru ${P[0]}: <b>${fmt(R.hCalc, 1)} W/m²K</b> (Ra = ${R.Ra.toExponential(2)}); valoare din tabel: ${P[8]} W/m²K. Folosit: <b>${fmt(R.hint, 1)} W/m²K</b>.`;
+  R.els.forEach((e, i) => { $("eU" + i).textContent = fmt(e.U, 2); $("eQ" + i).textContent = fmt(e.Q, 2); });
+  R.Ucalc.forEach((u, i) => { $("mU" + i).textContent = fmt(u, 2); });
+  let cum = 0;
+  $("tSt").tBodies[0].innerHTML = R.steps.map((s, k) => { cum += s.dt; return `<tr><td>${k + 1}</td><td>${fmt(s.T, 2)}</td><td>${fmt(s.Us, 1)}</td><td>${fmt(s.Qs, 2)}</td><td>${fmt(s.Qp, 2)}</td><td>${s.dt >= 999 ? "∞" : fmt(s.dt, 2)}</td><td>${cum >= 999 ? "∞" : fmt(cum, 1)}</td></tr>`; }).join("");
+  $("cTitle").textContent = R.treal >= 999 ? `Cu ${fmt(R.L, 1)} m produsul nu ajunge la ${fmt(S.Tt, 0)} °C` : `Cu ${fmt(R.L, 1)} m produsul ajunge la ${fmt(S.Tt, 0)} °C în ${fmt(R.treal, 1)} h`;
+  $("cSub").textContent = L24 ? `Curba albastră: lungimea folosită. Curba roz: ${fmt(L24, 1)} m, lungimea care atinge ținta exact în ${fmt(S.dt, 0)} h.` : "Nicio lungime rezonabilă nu atinge ținta în timpul impus.";
+  draw1(); draw2();
+}
+const curve = r => { const pts = [[0, S.Ti]]; let t = 0; const dT = (S.Tt - S.Ti) / r.steps.length; for (let k = 0; k < r.steps.length; k++) { const s = r.steps[k]; if (s.dt >= 999) break; t += s.dt; pts.push([t, S.Ti + (k + 1) * dT]); } return pts; };
+const s1 = $("s1"), s2 = $("s2");
+function draw1() {
+  if (!R) return;
+  const W = s1.clientWidth, H = s1.clientHeight; if (!W || !H) return;
+  const a = curve(R), b = L24 ? curve(calc(S, L24)) : null;
+  const tEnd = Math.max(S.dt * 1.25, ...a.map(p => p[0]), b ? b[b.length - 1][0] : 0);
+  const tMax = Math.min(tEnd * 1.05, S.dt * 4);
+  const m = { l: 44, r: 16, t: 14, b: 34 }, w = W - m.l - m.r, h = H - m.t - m.b;
+  const yMin = Math.floor(Math.min(S.Ti, 0) / 5) * 5, yMax = Math.ceil((S.Tt + 3) / 5) * 5;
+  const X = t => m.l + Math.min(t, tMax) / tMax * w, Y = T => m.t + h - (T - yMin) / (yMax - yMin) * h;
+  const step = tMax > 60 ? 12 : tMax > 30 ? 6 : tMax > 12 ? 3 : 1, tickT = []; for (let t = 0; t <= tMax; t += step) tickT.push(t);
+  const ySt = (yMax - yMin) > 40 ? 10 : 5, tickY = []; for (let T = yMin; T <= yMax; T += ySt) tickY.push(T);
+  const pth = p => p.filter(q => q[0] <= tMax * 1.0001).map((q, i) => (i ? "L" : "M") + X(q[0]).toFixed(1) + "," + Y(q[1]).toFixed(1)).join("");
+  const cut = pts => { const last = pts[pts.length - 1]; return last[0] > tMax ? pts : pts; };
+  let g = tickY.map(T => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(T)}" y2="${Y(T)}" stroke="#1c4570"/><text x="${m.l - 6}" y="${Y(T) + 4}" text-anchor="end">${T}</text>`).join("");
+  g += tickT.filter((t, i) => W > 520 || i % 2 === 0).map(t => `<text x="${X(t)}" y="${H - 10}" text-anchor="middle">${t} h</text>`).join("");
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(S.Tt)}" y2="${Y(S.Tt)}" stroke="#ffffff" stroke-dasharray="4 4" opacity=".7"/><text x="${W - m.r - 4}" y="${Y(S.Tt) - 6}" text-anchor="end">T țintă ${fmt(S.Tt, 0)} °C</text>`;
+  g += `<line x1="${X(S.dt)}" x2="${X(S.dt)}" y1="${m.t}" y2="${m.t + h}" stroke="var(--pink)" stroke-width="1.5"/><text x="${X(S.dt) + 6}" y="${m.t + h - 8}">${fmt(S.dt, 0)} h impus</text>`;
+  const ca = cut(a);
+  g += `<path class="curve" d="${pth(ca)}L${X(ca[ca.length - 1][0]).toFixed(1)},${Y(yMin)}L${X(0)},${Y(yMin)}Z" fill="var(--sky)" opacity=".16"/>`;
+  if (b) g += `<path d="${pth(b)}" fill="none" stroke="var(--pink)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  g += `<path class="curve" d="${pth(ca)}" fill="none" stroke="var(--sky)" stroke-width="3" stroke-linejoin="round"/>`;
+  const la = ca[ca.length - 1];
+  if (R.treal >= 999) g += `<text x="${Math.min(X(la[0]) + 6, W - 150)}" y="${Y(la[1]) - 8}" style="fill:var(--pink)">plafon ≈ ${fmt(la[1], 0)} °C</text>`;
+  s1.innerHTML = g;
+}
+function draw2() {
+  if (!R) return;
+  const W = s2.clientWidth, H = s2.clientHeight; if (!W || !H) return;
+  const pts = R.steps.map(s => [s.T, s.Qs, s.Qp]).concat([[S.Tt, R.fin.Qs, R.fin.Qp]]);
+  pts.unshift([S.Ti, pts[0][1], pts[0][2]]);
+  const qMax = Math.max(...pts.map(p => Math.max(p[1], p[2]))) * 1.1 || 1;
+  const m = { l: 44, r: 92, t: 10, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
+  const X = T => m.l + (T - S.Ti) / ((S.Tt - S.Ti) || 1) * w, Y = q => m.t + h - q / qMax * h;
+  const qs = qMax > 60 ? 20 : qMax > 25 ? 10 : 5;
+  let g = ""; for (let q = 0; q <= qMax; q += qs) g += `<line x1="${m.l}" x2="${m.l + w}" y1="${Y(q)}" y2="${Y(q)}" stroke="#1c4570"/><text x="${m.l - 6}" y="${Y(q) + 4}" text-anchor="end">${q}</text>`;
+  [S.Ti, (S.Ti + S.Tt) / 2, S.Tt].forEach(T => g += `<text x="${X(T)}" y="${H - 10}" text-anchor="middle">${fmt(T, 1)} °C</text>`);
+  const ln = i => pts.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[i]).toFixed(1)).join("");
+  g += `<path d="${ln(1)}" fill="none" stroke="var(--sky)" stroke-width="3"/><path d="${ln(2)}" fill="none" stroke="var(--pink)" stroke-width="3"/>`;
+  const e = pts[pts.length - 1];
+  g += `<text x="${m.l + w + 6}" y="${Y(e[1]) + (e[1] >= e[2] ? -2 : 12)}" style="fill:var(--sky)">serpentină</text><text x="${m.l + w + 6}" y="${Y(e[2]) + (e[2] > e[1] ? -2 : 12)}" style="fill:var(--pink)">pierderi</text>`;
+  s2.innerHTML = g;
+}
+const ro1 = new ResizeObserver(draw1); ro1.observe(s1);
+const ro2 = new ResizeObserver(draw2); ro2.observe(s2);
+$("useL").addEventListener("click", () => { if (!L24) return; S.Limp = Math.ceil(L24 * 2) / 2; $("Limp").value = S.Limp; save(); run(); });
+$("reset").addEventListener("click", () => { S = clone(DEF); save(); fill(); run(); });
+$("copy").addEventListener("click", async () => {
+  const t = `Încălzire tanc — ${R.P[0]}, ${fmt(S.V, 1)} m³, ${fmt(S.Ti, 1)} → ${fmt(S.Tt, 1)} °C în ${fmt(S.dt, 0)} h\n` +
+    `Lungime necesară (tranzitoriu): ${L24 ? fmt(L24, 1) + " m" : "nu se poate atinge"} ${DB.pipe[S.pipe][0]}\n` +
+    `Lungime la T_med: ${fmt(R.Lcalc, 1)} m · lungime folosită: ${fmt(R.L, 1)} m · timp real: ${R.treal >= 999 ? "nu ajunge" : fmt(R.treal, 1) + " h"}\n` +
+    `Putere proiectare: ${fmt(R.Qd, 2)} kW · pierderi la T_med: ${fmt(R.Qloss, 2)} kW · rezervă la T_target: ${fmt(R.reserve, 2)} kW\n` +
+    `h_int: ${fmt(R.hint, 1)} W/m²K · U serpentină: ${fmt(R.U, 1)} W/m²K` + (R.dp != null ? ` · ΔP: ${fmt(R.dp, 3)} bar` : "");
+  try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copiat"; } catch (e) { $("copy").textContent = "Copierea nu e permisă aici"; }
+  setTimeout(() => $("copy").textContent = "Copiază rezultatele", 2000);
+});
+fill(); run();
+}
+</script>
+</body>
+</html>
